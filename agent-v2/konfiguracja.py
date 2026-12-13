@@ -325,6 +325,31 @@ def _lista_dni_tygodnia(v: Any, gdzie: str) -> tuple[str, ...]:
     return tuple(d for d in DNI_TYGODNIA if d in dni)
 
 
+def _dzien_albo_pusto(v: Any, gdzie: str) -> str:
+    """Jeden dzien tygodnia albo pusty napis (= wylaczone)."""
+    return "" if v == "" else _dzien_tygodnia(v, gdzie)
+
+
+def _repo_github(v: Any, gdzie: str) -> str:
+    """`wlasciciel/nazwa` publicznego repozytorium GitHuba; pusty napis wylacza."""
+    tekst = _napis_moze_pusty(v, gdzie).strip()
+    if tekst and not re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9._-]+", tekst):
+        raise BledKonfiguracji("%s: oczekiwano `wlasciciel/nazwa`, jest %r" % (gdzie, v))
+    return tekst
+
+
+def _lista_wzorcow(v: Any, gdzie: str) -> tuple[str, ...]:
+    """Lista wyrazen regularnych, pusta dozwolona. Zly wzorzec ma wyjsc TU, nie w nocy."""
+    wzorce = _lista_napisow_moze_pusta(v, gdzie)
+    for wzor in wzorce:
+        try:
+            re.compile(wzor)
+        except re.error as exc:
+            raise BledKonfiguracji("%s: %r nie jest wyrazeniem regularnym (%s)"
+                                   % (gdzie, wzor, exc)) from None
+    return wzorce
+
+
 def _lista_dni_miesiaca(v: Any, gdzie: str) -> tuple[int, ...]:
     """Days 1..28 exist in every month; duplicates are configuration errors."""
     if not isinstance(v, (list, tuple)) or any(type(d) is not int or not 1 <= d <= 28 for d in v):
@@ -467,6 +492,16 @@ POLA: dict[str, tuple[str | None, Any]] = {
     # Hosty dokumentow pierwotnych tej dziedziny — podpowiedz dla dyskoverii.
     "zrodla.domeny_preferowane": ("DOMENY_PREFEROWANE", _lista_domen),
 
+    # --- wlasny projekt badawczy (`badania.py`) ------------------------
+    # Puste `repo` wylacza modul. Patrz `config.BADANIA_REPO`.
+    "badania.repo": ("BADANIA_REPO", _repo_github),
+    "badania.opis": ("BADANIA_OPIS", _napis_moze_pusty),
+    "badania.znaki": ("BADANIA_ZNAKI", _lista_napisow_moze_pusta),
+    "badania.pliki": ("BADANIA_PLIKI", _lista_wzorcow),
+    "badania.pomijaj": ("BADANIA_POMIJAJ", _lista_wzorcow),
+    "badania.sekcje_notki": ("BADANIA_SEKCJE_NOTKI", _lista_napisow_moze_pusta),
+    "badania.dzien_notki": ("BADANIA_DZIEN_NOTKI", _dzien_albo_pusto),
+
     # --- styl (2026-09-05) ---------------------------------------------
     # Glos redakcji byl wspolnym zestawem plikow o stalych nazwach: pierwszy
     # `.txt` w jednym katalogu i dwa profile z `style-profiles/`. Preset nie
@@ -567,7 +602,7 @@ POLA: dict[str, tuple[str | None, Any]] = {
 }
 
 # Sekcje w kolejnosci, w jakiej czlowiek je czyta — do zapisu presetu.
-KOLEJNOSC_SEKCJI = ("konto", "temat", "stan_dziedziny", "zrodla", "styl", "osobowosc",
+KOLEJNOSC_SEKCJI = ("konto", "temat", "stan_dziedziny", "zrodla", "badania", "styl", "osobowosc",
                     "modele", "wolumeny", "harmonogram", "publikowanie",
                     "pieniadze")
 

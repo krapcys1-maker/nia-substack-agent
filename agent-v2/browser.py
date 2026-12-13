@@ -413,7 +413,7 @@ def z_dziennika_dzis() -> dict[str, int]:
             # NOTKA PROMUJACA IDZIE PONAD DZIENNY PRZYDZIAL — decyzja
             # wlasciciela z 13 wrzesnia 2026: dwie zwykle plus jedna promujaca.
             # Policzona tutaj zabieralaby miejsce zwyklej notce.
-            if wpis.get("rodzaj") == "notka" and wpis.get("typ") == "promocja":
+            if wpis.get("rodzaj") == "notka" and wpis.get("typ") in config.TYPY_PONAD_PRZYDZIAL:
                 ile["promocje"] += 1
                 continue
             klucz = nazwa.get(wpis.get("rodzaj"))

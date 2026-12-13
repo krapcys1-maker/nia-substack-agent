@@ -47,6 +47,7 @@ NL = "\n"
 MODULY = [
     ("browser_reader.py", "odczyt zrodel w osobnym procesie z ograniczeniem czasu i zachowaniem wynikow"),
     ("personality.py", "opcjonalne krotkie formy osobowosci, pomiary i pamiec po publikacji; artykuly zachowuja weryfikacje"),
+    ("badania.py", "wlasny projekt badawczy konta: wiedza z publicznego repo, odpowiedzi z linkiem, notka raz w tygodniu"),
     ("call_runtime.py", "terminy operacji i zuzycie; worker nie zapisuje do bazy"),
     ("result_cache.py", "cache zalezne od tresci i czasu waznosci"),
     ("feed_cache.py", "trwaly zapas RSS/Atom i przerwy po awarii osobno dla kazdego URL i instancji"),

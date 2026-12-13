@@ -460,6 +460,62 @@ def promuj_artykul(conn, run_id: int, wyslij: bool, rytm_stanu: dict) -> int:
     return 1
 
 
+def notka_o_badaniach(conn, run_id: int, wyslij: bool, rytm_stanu: dict) -> int:
+    """Raz w tygodniu notka o wlasnym projekcie badawczym — PONAD dzienny przydzial.
+
+    Material, wybor tematu i sprawdzenie tekstu stoja w `badania.py`; tutaj sa
+    tylko te same bramki, ktore ma notka promujaca artykul, i wysylka. Puste
+    `badania.repo` w presecie konczy blok od razu.
+    """
+    from datetime import datetime, timezone
+
+    import badania
+
+    if not badania.wlaczone() or not getattr(config, "PERSONA_WLACZONA", False):
+        return 0
+    teraz = datetime.now(timezone.utc)
+    tak, powod = badania.nalezna(teraz, badania.stan())
+    if not tak:
+        print("  [badania] %s" % powod, flush=True)
+        return 0
+    wolno, powod = config.pora_na_publikacje()
+    if not wolno:
+        print("  [badania] poza oknem publikacji (%s) — w nastepnym przebiegu" % powod, flush=True)
+        return 0
+    if config.cichy_dzien() and "notki" in config.CICHY_DZIEN_WYCISZA:
+        print("  [badania] cichy dzien — notka czeka", flush=True)
+        return 0
+    if rytm_stanu.get("notka") and ile_przebiegow_zostalo(conn) > 1:
+        print("  [badania] notka poszla w tym przebiegu — ta w nastepnym", flush=True)
+        return 0
+    if not zostal_czas("badania"):
+        return 0
+    import browser
+    import personality
+
+    with db.kanal("notka"):
+        notka, material = badania.przygotuj_notke(conn, run_id)
+    if wyslij and not config.DRY_RUN:
+        badania.zapisz_probe(teraz)
+    if not notka:
+        print("  [badania] notka nie powstala", flush=True)
+        return 0
+    tekst = notka["candidates"][0]["note"]
+    if not wyslij:
+        print("  (zrobilbym notke o badaniach: %s)" % tekst[:140].replace("\n", " / "), flush=True)
+        return 0
+    if not rytm("notka", "badania", rytm_stanu):
+        return 0
+    wynik = browser.wystaw_notke(tekst, wyslij=True, typ="badania", forma="persona",
+                                 model=notka["candidates"][0].get("model", ""))
+    rytm_stanu["notka"] = True
+    personality.remember(notka, wynik)
+    if wynik.get("pominiete") or not wynik.get("wyslane"):
+        return 0
+    badania.zapisz_publikacje(material, tekst, wynik, teraz)
+    return 1
+
+
 def zmiesci_sie(rodzaj: str, ile: int, udzial: float = 1.0) -> int:
     """Ile z zaplanowanych dzialan NAPRAWDE zmiesci sie w czasie przebiegu.
 
@@ -2724,6 +2780,10 @@ def dzien(conn, run_id: int, wyslij: bool) -> int:
     def promocja() -> None:
         zrobione["promocje"] += promuj_artykul(conn, run_id, wyslij, rytm_stanu)
 
+    # --- 2c. raz w tygodniu: wlasny projekt badawczy (`badania.py`) ---------
+    def o_badaniach() -> None:
+        zrobione["promocje"] += notka_o_badaniach(conn, run_id, wyslij, rytm_stanu)
+
     # --- 1b. swieze tematy do banku, ZANIM notki z niego wezma --------------
     # Zmierzone 14 wrzesnia 2026: bank dzien przed artykulem mial 4 wolne
     # tematy i nic go nie dobieralo od trzech dni. Szczegoly
@@ -2736,7 +2796,7 @@ def dzien(conn, run_id: int, wyslij: bool) -> int:
         stages.uzupelnij_bank(conn, run_id)
 
     for nazwa, robota in (("odpowiedzi", odpowiedzi), ("bank", bank),
-                          ("notki", notki), ("promocja", promocja),
+                          ("notki", notki), ("promocja", promocja), ("badania", o_badaniach),
                           ("obserwowanie", obserwuj), ("subskrypcje", subskrybuj),
                           ("komentarze", komentarze), ("dyskusje", dyskusje),
                           ("polubienia", polubienia), ("restacki", restacki),

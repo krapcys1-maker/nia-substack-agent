@@ -223,6 +223,36 @@ blokowane_hosty = [
 
 
 # -----------------------------------------------------------------------------
+# BADANIA — wlasny otwarty projekt badawczy konta (`agent-v2/badania.py`)
+# -----------------------------------------------------------------------------
+# Puste `repo` wylacza calosc. Z repo bot zna jego dokumenty (pobiera je
+# z GitHuba raz na dobe, bez tokenu, tylko do czytania), odpowiada z nich na
+# pytania, zawsze z linkiem, i raz w tygodniu pisze notke o jednym wyniku.
+# Dziala tylko z wlaczona osobowoscia.
+[badania]
+repo = ""                 # np. "wlasciciel/nazwa-repo"
+
+# Czym ten projekt jest dla konta — idzie do modelu przy kazdej takiej rozmowie.
+opis = ""
+
+# Po czym poznac, ze rozmowa jest o badaniach. "a + b" = oba slowa.
+znaki = []                # np. ["agent memory", "memory + llm"]
+
+# Ktore dokumenty repo sa wiedza: wyrazenia regularne sciezek (.md i .csv),
+# wczesniejsze = wazniejsze. README.md wchodzi zawsze.
+pliki = []                # np. ['^docs/.*\.md$']
+
+# Sciezki i tresci, ktore nie wchodza ani do wiedzy, ani do notki.
+pomijaj = []
+
+# Naglowki README, ktorych wiersze tabel i punkty sa tematami notek.
+sekcje_notki = []         # np. ["Results", "Open problems"]
+
+# Dzien notki ("Mon".."Sun"); pusty = bez notki, same odpowiedzi.
+dzien_notki = ""
+
+
+# -----------------------------------------------------------------------------
 # STYL — glos redakcji
 # -----------------------------------------------------------------------------
 # Do 2026-09-05 styl byl wspolnym zestawem plikow o stalych nazwach. Teraz

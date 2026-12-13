@@ -123,6 +123,12 @@ def _probka(pole: str, sprawdzacz) -> object:
         return ["11:20"]
     if nazwa == "_lista_dni_tygodnia":
         return ["Tue"]
+    if nazwa == "_dzien_albo_pusto":
+        return "Sun"
+    if nazwa == "_repo_github":
+        return "example/notebook"
+    if nazwa == "_lista_wzorcow":
+        return ["^docs/"]
     if nazwa == "_sciezka":
         return "style-profiles/ARTICLE_STYLE_PROFILE_V1.md"
     if nazwa == "_sciezka_moze_pusta":
