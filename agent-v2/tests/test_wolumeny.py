@@ -167,7 +167,9 @@ print("    %s" % " -> ".join(kolejnosc))
 # notkach (`run.promuj_artykul`, pilnowane w `test_notka_promujaca.py`).
 # DZIESIEC od 14 wrzesnia 2026: dobieranie swiezych tematow do banku tuz przed
 # notkami (`stages.uzupelnij_bank`, pilnowane w `test_bank_sie_uzupelnia.py`).
-sprawdz("wszystkie dziesiec bloków", len(kolejnosc) == 10, kolejnosc)
+# JEDENASCIE od 13 grudnia 2026: cotygodniowa notka o wlasnych badaniach
+# (`run.notka_o_badaniach`, pilnowana w `test_badania.py`).
+sprawdz("wszystkie jedenascie bloków", len(kolejnosc) == 11, kolejnosc)
 
 i = {n: k for k, n in enumerate(kolejnosc)}
 sprawdz("obserwowanie PRZED komentarzami",

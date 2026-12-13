@@ -345,9 +345,15 @@ def _valid(text, maximum, dozwolone_adresy=()):
     return not [g for g in gates.artefakty_w_tekscie(text) if g["gate"] != "WARSZTAT"]
 
 
-def short_form(conn, run_id, kind, material, napisane_teraz=()):
-    """One paid decision: respond, or remain silent. No paid repair attempts."""
-    role = {"comment": "comment", "reply": "reply", "restack": "restack", "note": "note"}[kind]
+def short_form(conn, run_id, kind, material, napisane_teraz=(), badania_projektu=None, uwagi=(),
+               rola=None):
+    """One paid decision: respond, or remain silent. No paid repair attempts.
+
+    `badania_projektu` i `uwagi` podaje tylko `badania.py`: material o wlasnym
+    projekcie konta oraz to, co kod zakwestionowal w poprzedniej wersji. `rola`
+    zmienia tylko to, ktory skonfigurowany model pisze, gdy zwykly pisarz padl.
+    """
+    role = rola or {"comment": "comment", "reply": "reply", "restack": "restack", "note": "note"}[kind]
     # Sufity, nie cele. Do 2026-09-07 restack mial 40 slow, a `_valid` odrzuca
     # tekst ponad limit — wiec dluzsza mysl kosztowala i nie wychodzila. Przy
     # czterdziestu slowach nie da sie niczego rozlozyc na czynniki, wiec model
@@ -508,6 +514,11 @@ def short_form(conn, run_id, kind, material, napisane_teraz=()):
             "its length and its ending. A single sentence can be enough. Use "
             "readable paragraphs where the thought needs them. Follow the "
             "conversation voice in the system instructions.\n")
+    elif material.get("badania"):
+        # Notka o badaniach MUSI najpierw powiedziec obcemu, o co pytalismy. W trzech
+        # liniach po siedemdziesiat slow wychodzil z niej wynik bez pytania.
+        import badania
+        ksztalt = badania.KSZTALT_NOTKI
     elif ruch == "krotko":
         ksztalt = (
             "SHAPE for this one: ONE line, at most twenty-five words, carrying "
@@ -644,14 +655,29 @@ def short_form(conn, run_id, kind, material, napisane_teraz=()):
         instruction += ("The program prepends the exact measured statistics. Write ONLY "
                         "your short comic reaction, no numbers (including spelled numbers), "
                         "names, handles, extra statistics or restating the figures.\n")
+    if material.get("badania") or badania_projektu:
+        import badania
+        if badania_projektu:
+            # PO `material`, NIGDY PRZED: odczyt dawnych rozmow wyzej szuka
+            # w zapisanym prompcie napisu zaczynajacego sie od `{"material":`.
+            context["research_project"] = badania_projektu
+            instruction += badania.polecenie_rozmowy(kind)
+        else:
+            instruction += badania.POLECENIE_NOTKI
+    if uwagi:
+        instruction += ("Your previous version was rejected. Fix exactly this and keep what "
+                        "worked: " + " ".join(uwagi) + "\n")
     system = _system(kind)
     user = instruction + json.dumps(context, ensure_ascii=False)
-    thinking = bool(rozmowa and config.MODEL_FOR[role].startswith("deepseek"))
+    thinking = bool((rozmowa or rola) and config.MODEL_FOR[role].startswith("deepseek"))
+    # Material o badaniach jest dlugi i rozumowanie nad nim tez: 2000 tokenow
+    # wyjscia konczylo sie w polowie mysli, zanim padlo pierwsze slowo JSON-a.
+    limit = 5000 if badania_projektu or material.get("badania") else 2000
     request = {"role": role, "model": config.MODEL_FOR[role], "system": system,
-               "user": user, "web_search": False, "max_tokens": 2000,
+               "user": user, "web_search": False, "max_tokens": limit,
                "thinking": thinking, "effort": config.EFFORT.get(role)}
     raw = llm.call(role, system, user,
-                   conn=conn, run_id=run_id, web_search=False, max_tokens=2000, thinking=thinking)
+                   conn=conn, run_id=run_id, web_search=False, max_tokens=limit, thinking=thinking)
     if config.DRY_RUN:
         return {}
     def finish(output=None, reason="ready"):
@@ -737,6 +763,8 @@ def short_form(conn, run_id, kind, material, napisane_teraz=()):
     if udostepnienie:
         output["source_assessment"] = {"sufficient": True, "anchor": anchor[:1000],
                                        "reason": str(assessment.get("reason") or "")[:500]}
+    if badania_projektu:
+        output["research_used"] = result.get("research_used") is True
     ids = result.get("source_ids", [])
     if isinstance(ids, list):
         output["source_ids"] = list(dict.fromkeys(s for s in ids if isinstance(s, str) and s in sources))
@@ -985,6 +1013,49 @@ def notka_promujaca(conn, run_id, artykul):
                             "promocja": url}}
 
 
+def _z_badaniami(conn, run_id, kind, material):
+    """Rozmowa o wlasnym projekcie badawczym dostaje jego dane; kazda inna idzie jak dotad.
+
+    `badania.dla_rozmowy` oddaje material tylko wtedy, gdy preset wskazuje repo
+    i rozmowa jest na ten temat. Wtedy kod sprawdza gotowy tekst i najwyzej dwa
+    razy oddaje go do poprawki, a link do repo dokleja sam.
+    """
+    import badania
+    try:
+        wiedza = badania.dla_rozmowy(kind, material)
+    except Exception as exc:                                     # noqa: BLE001
+        # Usterka indeksu nie odbiera ludziom odpowiedzi.
+        print("  [badania] bez danych (%s: %s)" % (type(exc).__name__, str(exc)[:80]), flush=True)
+        wiedza = None
+    if not wiedza:
+        return short_form(conn, run_id, kind, material)
+    uwagi = []
+    for proba in range(3):
+        output = short_form(conn, run_id, kind, material, badania_projektu=wiedza, uwagi=uwagi)
+        tekst = output.get("text", "")
+        if not tekst:
+            # Cisza jest decyzja modelu, ale nie po odrzuceniu: adres wpisany
+            # wbrew poleceniu tez konczy sie tutaj pustym wynikiem.
+            if proba or kind != "reply":
+                return {}
+            uwagi = ["The previous answer was empty or contained a URL. Answer this person, "
+                     "without writing any URL."]
+            continue
+        uwagi = badania.uwagi_do_rozmowy(tekst, kind, material, wiedza)
+        if not uwagi:
+            o_projekcie = badania.mowi_o_projekcie(tekst, output.get("research_used"), material)
+            # OSTATNIA PROBA WYCHODZI: zarzut drugiego modelu moze byc pomylka,
+            # a czlowiek, ktory zapytal, ma dostac odpowiedz.
+            if o_projekcie and proba < 2:
+                uwagi = badania.zarzuty(conn, run_id, tekst, {**wiedza, "conversation": material})
+        if not uwagi:
+            if o_projekcie:
+                output["text"] = badania.z_linkiem(tekst)
+            return output
+        print("  [badania] poprawka %d: %s" % (proba + 1, " | ".join(uwagi)[:200]), flush=True)
+    return {}
+
+
 def interaction(conn, run_id, kind, post):
     """Adapt persona JSON to the existing browser publication contracts."""
     material = {key: str(post.get(key, ""))[:3000] for key in ("text", "tekst", "body", "title", "under", "author", "autor")}
@@ -993,7 +1064,7 @@ def interaction(conn, run_id, kind, post):
             material["conversation_url"] = str(post["url"])
         if post.get("parent_post"):
             material["parent_post"] = str(post["parent_post"])[:3000]
-    output = short_form(conn, run_id, kind, material) if any(material.values()) else {}
+    output = _z_badaniami(conn, run_id, kind, material) if any(material.values()) else {}
     body = output.get("text", "")
     if kind == "restack":
         return {"restack": bool(body), "sentence": body,

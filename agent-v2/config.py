@@ -1971,6 +1971,22 @@ NOTEK_PROMUJACYCH = 3
 # (19:00 -> 19:00 nastepnego dnia) i zostawia zapas na przebieg, ktory wypadl.
 PROMOCJA_ODSTEP_H = 20
 
+# NOTKI PONAD DZIENNY PRZYDZIAL: promujaca artykul i cotygodniowa o wlasnych
+# badaniach (`badania.py`). Licznik dnia (`browser.z_dziennika_dzis`) i norma
+# (`norma.wczytaj`) pomijaja oba typy — inaczej zabieralyby miejsce zwyklej notce.
+TYPY_PONAD_PRZYDZIAL = ("promocja", "badania")
+
+# --- WLASNY PROJEKT BADAWCZY (`badania.py`) ----------------------------------
+# Puste `BADANIA_REPO` = modul wylaczony: zero pobierania, zero zmian w promptach.
+# Wartosci przychodza z presetu, sekcja `[badania]`.
+BADANIA_REPO = ""                             # "wlasciciel/nazwa" na GitHubie
+BADANIA_OPIS = ""                             # czym projekt jest dla tego konta
+BADANIA_ZNAKI: tuple[str, ...] = ()           # "agent memory", "memory + llm" (oba slowa)
+BADANIA_PLIKI: tuple[str, ...] = ()           # regexy sciezek; wczesniejszy = wazniejszy
+BADANIA_POMIJAJ: tuple[str, ...] = ()         # regexy: sciezki i tresci, ktore nie wchodza
+BADANIA_SEKCJE_NOTKI: tuple[str, ...] = ()    # naglowki README z tematami notki
+BADANIA_DZIEN_NOTKI = ""                      # "Mon".."Sun"; pusty = bez notki
+
 # PO ILU DNIACH ARTYKUL PRZESTAJE BYC PROMOWANY, nawet jesli nie wybral swoich
 # trzech notek. `artykul_do_promocji` sam nazwal ten problem w docstringu —
 # „link juz zimny, artykul dawno zepchniety w dol kanalu" — ale nazwal go tylko

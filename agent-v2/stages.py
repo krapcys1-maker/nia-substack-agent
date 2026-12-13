@@ -20,6 +20,7 @@ from typing import Any, Callable
 from urllib.parse import urlparse
 
 import aktualne_modele
+import badania
 import config
 import korpus_kanalow
 import db
@@ -1083,6 +1084,11 @@ def wybierz_do_odpowiedzi(
     # SWIEZE KONTO: odpowiadamy wszystkim. To jest najtansza rzecz, jaka male
     # konto moze zrobic dla zasiegu — watek z odpowiedzia autora zyje dalej,
     # a kanal to promuje.
+    # Pytania o nasze badania nie ida do losowania ani do wyboru modelu.
+    o_badaniach = [k for k in komentarze if badania.pytanie_o_badania(k)]
+    if o_badaniach:
+        reszta = [k for k in komentarze if k not in o_badaniach]
+        return o_badaniach + (wybierz_do_odpowiedzi(conn, run_id, reszta) if reszta else [])
     if len(komentarze) <= config.ODPOWIADAJ_WSZYSTKIM_DO:
         print(f"  [odpowiedzi] {len(komentarze)} komentarzy — odpowiadam"
               " KAZDEMU (male konto zyje z rozmowy)", flush=True)
@@ -1830,6 +1836,11 @@ def zdecyduj_o_odpowiedziach(
             continue
         typ = rodzaj_komentarza(k)
         szansa = float(szanse.get(typ, 0.6))
+        # PYTANIE O NASZE BADANIA NIE ZALEZY OD LOSU. Limit odpowiedzi tej samej
+        # osobie w jednym watku zostaje.
+        o_badaniach = typ != "spam" and badania.pytanie_o_badania(k)
+        if o_badaniach:
+            szansa = 1.0
         # ILE RAZY JUZ ODPISALISMY TEJ OSOBIE POD TYM TEKSTEM W TYM TYGODNIU.
         autor = str(k.get("autor") or "").strip().casefold()
         miejsce = str(k.get("url") or k.get("pod_id") or "")
@@ -1840,7 +1851,7 @@ def zdecyduj_o_odpowiedziach(
                         and str(v.get("kiedy") or "") >= tydzien)
         if wczesniej >= getattr(config, "ROZMOWA_MAKS_ODPOWIEDZI", 2):
             szansa = 0.0
-        elif wczesniej:
+        elif wczesniej and not o_badaniach:
             szansa = min(szansa, getattr(config, "ROZMOWA_SZANSA_DALEJ", 0.4))
         decyzja = "odpisz" if los() < szansa else "pomin"
         print("  [odpowiedzi] %s %s (%s, szansa %d%%%s): %s"

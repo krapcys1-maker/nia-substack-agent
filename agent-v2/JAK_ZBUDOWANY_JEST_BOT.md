@@ -49,14 +49,14 @@ Ograniczenia postawione przy starcie wersji drugiej:
 
 | ograniczenie | stan faktyczny | ocena |
 |---|---|---|
-| maksimum 10 plików `.py` | **39 plików**, 42 302 wierszy | **PRZEKROCZONE** |
+| maksimum 10 plików `.py` | **40 plików**, 43 370 wierszy | **PRZEKROCZONE** |
 | 4 tabele w bazie | 4: `runs`, `calls`, `articles`, `sources` | dotrzymane |
 | jedna warstwa abstrakcji | jedna: `llm.py` | dotrzymane |
 | brak migracji, brak kolejek | `CREATE TABLE IF NOT EXISTS` + `ALTER TABLE` | dotrzymane |
 | jedno polecenie uruchamiające | `python agent-v2/run.py` | dotrzymane |
 | pełna autonomia, zero pytań | brak interaktywnych promptów | dotrzymane |
 
-**WADA — 39 plików zamiast dziesięciu.** Najbliższe usunięciu:
+**WADA — 40 plików zamiast dziesięciu.** Najbliższe usunięciu:
 `style.py` (225 wierszy, wołany tylko z `stages.py`) i
 `kopia_subskrybentow.py` (209 wierszy, narzędzie ręczne poza
 przebiegiem). Scalenie któregokolwiek przywraca zgodność z mandatem.
@@ -113,8 +113,8 @@ przeglądarki, `browser.py` nigdy nie woła modelu.
 > w głównej ścieżce artykułu.
 
 Powód tego rozdziału jest praktyczny: dzięki niemu **cała warstwa myślowa da
-się testować bez przeglądarki i bez pieniędzy**. 242 zestawów
-testów, 5491 sprawdzeń, żaden nie otwiera Chrome i żaden nie
+się testować bez przeglądarki i bez pieniędzy**. 243 zestawów
+testów, 5576 sprawdzeń, żaden nie otwiera Chrome i żaden nie
 woła płatnego modelu.
 
 ### I.4. Trzy zasady, z których wynika reszta
@@ -155,7 +155,7 @@ wiec nie da sie go rozjechac z kodem.
 
 ### `personality.py` — opcjonalne krotkie formy osobowosci, pomiary i pamiec po publikacji; artykuly zachowuja weryfikacje
 
-1163 wierszy, 29 funkcji na poziomie modułu, 0 klas
+1234 wierszy, 30 funkcji na poziomie modułu, 0 klas
 
 | funkcja | co robi |
 |---|---|
@@ -172,13 +172,14 @@ wiec nie da sie go rozjechac z kodem.
 | `_etykiety()` *(wewn.)* | Nazwy wszystkich rubryk presetu — do sprawdzenia, czy nie wyciekly. |
 | `rozbij_dlugie_uderzenia(tekst, maks)` | Za dluga linia idzie na dwie — po granicy ZDANIA. Oddaje (tekst, ile). |
 | `_valid(text, maximum, dozwolone_adresy)` *(wewn.)* | `dozwolone_adresy` — adresy, ktore SAMI podalismy w materiale. |
-| `short_form(conn, run_id, kind, material, napisane_teraz)` | One paid decision: respond, or remain silent. No paid repair attempts. |
+| `short_form(conn, run_id, kind, material, napisane_teraz, badania_projektu, uwagi, rola)` | One paid decision: respond, or remain silent. No paid repair attempts. |
 | `_swiat(conn, run_id)` *(wewn.)* | Co sie w tej branzy WYDARZYLO — naglowki z datami, jako tlo notki. |
 | `_fakt_z_banku()` *(wewn.)* | Jeden fakt z banku dla tej notki, albo `None`. |
 | `notes(conn, run_id, ile, od)` | Rubryka daje KAT, bank daje MATERIAL — a gdy bank pusty, sama rubryka. |
 | `ruch_rozmowy(kind, los)` | Jak konczy sie ten komentarz albo odpowiedz — wg wag z `config.RUCHY_ROZMOWY`. |
 | `ostatnie_wlasne_rozmowy(ile)` | Nasze ostatnie opublikowane komentarze i odpowiedzi, z dziennika. |
 | `notka_promujaca(conn, run_id, artykul)` | Notka promujaca NASZ artykul — ta sama droga, co kazda notka persony. |
+| `_z_badaniami(conn, run_id, kind, material)` *(wewn.)* | Rozmowa o wlasnym projekcie badawczym dostaje jego dane; kazda inna idzie jak dotad. |
 | `interaction(conn, run_id, kind, post)` | Adapt persona JSON to the existing browser publication contracts. |
 | `_ile_razy(tekst, znak)` *(wewn.)* | Ile razy ten znak niszy pada w tekscie, jako cale slowo. |
 | `o_nas(tytul, calosc)` | Czy ten post jest O NAS, czy tylko WSPOMINA o nas raz. |
@@ -188,6 +189,61 @@ wiec nie da sie go rozjechac z kodem.
 | `small_account(profile, maximum)` | Unknown size is not evidence of a small account. No paid research. |
 | `remember(note, publication)` | Commit once, only after the browser confirms a new publication. |
 | `remember_interaction(kind, candidate, publication, target)` | Only confirmed persona output becomes autobiographical continuity. |
+
+### `badania.py` — wlasny projekt badawczy konta: wiedza z publicznego repo, odpowiedzi z linkiem, notka raz w tygodniu
+
+875 wierszy, 48 funkcji na poziomie modułu, 0 klas
+
+| funkcja | co robi |
+|---|---|
+| `_teraz()` *(wewn.)* | — |
+| `wlaczone()` | — |
+| `adres()` | — |
+| `_katalog()` *(wewn.)* | — |
+| `stan()` | — |
+| `zapisz_stan(dane)` | — |
+| `_get(url, limit)` *(wewn.)* | Jedno publiczne zapytanie. Osobna funkcja, zeby test mogl ja podstawic. |
+| `_api(sciezka)` *(wewn.)* | — |
+| `_pomijane(tekst)` *(wewn.)* | — |
+| `_ranga_pliku(sciezka)` *(wewn.)* | Ktory wzorzec z `badania.pliki` pasuje; wczesniejszy = wazniejszy dokument. |
+| `czysc_md(tekst)` | Markdown bez obrazkow, komentarzy i celow linkow — sama tresc. |
+| `_obcy_jezyk(tekst)` *(wewn.)* | Dokument w innym jezyku niz angielski — po udziale liter spoza ASCII. |
+| `_wstrzykniecie(tekst)` *(wewn.)* | — |
+| `potnij(sciezka, tekst)` | Dokument na fragmenty po naglowkach i akapitach, kazdy z tytulem i sekcja. |
+| `_z_csv(sciezka, tekst)` *(wewn.)* | Wiersz katalogu literatury = jeden fragment „kolumna: wartosc". |
+| `zbuduj(archiwum, sha, teraz)` | Indeks z archiwum .tar.gz. Czytamy z pamieci, niczego nie rozpakowujemy na dysk. |
+| `_odcisk_zasad()` *(wewn.)* | Zmiana wyboru plikow albo filtra w presecie wymaga nowego indeksu. |
+| `_wczytaj()` *(wewn.)* | — |
+| `_zapisz_indeks(dane)` *(wewn.)* | — |
+| `baza(teraz, wymus)` | Indeks repo, odswiezony najwyzej raz na `SWIEZOSC_H`. |
+| `slowa(tekst)` | — |
+| `szukaj(dane, pytanie, tlo, ile)` | BM25 po fragmentach. Slowa pytania waza wiecej niz slowa wpisu, pod ktorym stoi. |
+| `_ile(slowo, tekst)` *(wewn.)* | — |
+| `_ma_znak(tekst, prog)` *(wewn.)* | Czy tekst dotyczy badan. „a + b" znaczy: oba slowa, pierwsze co najmniej `prog` razy. |
+| `_nasz_wpis(tekst)` *(wewn.)* | Czy to nasz wpis o badaniach. Substack oddaje 400 znakow, wiec link z konca ginie. |
+| `temat_rozmowy(tekst, nad)` | Komentarz, ktory ktos zostawil u nas: czy rozmowa jest o naszych badaniach. |
+| `pytanie_o_badania(k)` | Wpis z listy oczekujacych: pytanie albo zarzut dotyczacy badan. Zawsze odpisujemy. |
+| `linkow_dzis(teraz)` | Ile dzis naszych komentarzy u obcych ma juz link do repo — z dziennika. |
+| `dla_rozmowy(kind, material)` | Material o badaniach dla tej odpowiedzi albo `None`, gdy rozmowa jest o czym innym. |
+| `polecenie_rozmowy(kind)` | — |
+| `liczby(tekst)` | — |
+| `liczby_spoza(tekst, zrodlo)` | Liczby z tekstu, ktorych nie ma w materiale. Ulamek 0.25 pokrywa tez „25 points". |
+| `uwagi_do_rozmowy(tekst, kind, material, badania)` | Co w gotowej odpowiedzi jest zle — sprawdza kod, nie drugi model. |
+| `zarzuty(conn, run_id, tekst, material)` | Zdania o projekcie, ktorych material nie potwierdza. Awaria sprawdzenia = brak zarzutow. |
+| `mowi_o_projekcie(tekst, deklaracja, material)` | Czy pod ta odpowiedzia ma stanac link. Kazde zdanie o projekcie go dostaje. |
+| `z_linkiem(tekst)` | ADRES DOKLEJA KOD — zawsze ten sam, pelny i w osobnej ostatniej linii. |
+| `termin(teraz)` | Ostatni dzien notki, ktory juz nastapil — wypadniety przebieg nie gubi tygodnia. |
+| `nalezna(teraz, dane_stanu)` | — |
+| `watki(readme)` | Wiersze tabel i punkty list z sekcji README wskazanych w presecie — kandydaci na notke. |
+| `wybierz_watek(lista, dane_stanu)` | Nowy wiersz README, potem nieopisany z sekcji najdawniej uzytej, na koncu najstarszy. |
+| `nowosci(od, do)` | Pierwsze linie commitow od poprzedniej notki, bez scalen i bez pomijanych tematow. |
+| `material_notki(dane, dane_stanu)` | — |
+| `uwagi_do_notki(tekst, material)` | — |
+| `napisz_notke(conn, run_id, material)` | Notka w glosie persony; kod sprawdza i najwyzej trzy razy oddaje do poprawki. |
+| `przygotuj_notke(conn, run_id)` | (notka w ksztalcie `personality.notes`, material) albo dwa puste slowniki. |
+| `zapisz_probe(teraz)` | — |
+| `zapisz_publikacje(material, tekst, wynik, teraz)` | — |
+| `main(argv)` | Proba: pisze naprawde (platne), nie publikuje i nie zmienia stanu notek. |
 
 ### `call_runtime.py` — terminy operacji i zuzycie; worker nie zapisuje do bazy
 
@@ -272,7 +328,7 @@ wiec nie da sie go rozjechac z kodem.
 
 ### `run.py` — rozdzielnik — ścieżka artykułu i ścieżka dnia
 
-3439 wierszy, 30 funkcji na poziomie modułu, 1 klas
+3499 wierszy, 31 funkcji na poziomie modułu, 1 klas
 
 | funkcja | co robi |
 |---|---|
@@ -286,6 +342,7 @@ wiec nie da sie go rozjechac z kodem.
 | `rytm(co, na_co, stan)` | Przerwa MIEDZY dwoma dzialaniami tego samego rodzaju. |
 | `_do_konca_limitu_rozmow(teraz)` *(wewn.)* | Ile sekund do chwili, w ktorej kolejna rozmowa zmiesci sie w limicie godziny. |
 | `promuj_artykul(conn, run_id, wyslij, rytm_stanu)` | Jedna notka promujaca swiezy artykul — PONAD dzienny przydzial notek. |
+| `notka_o_badaniach(conn, run_id, wyslij, rytm_stanu)` | Raz w tygodniu notka o wlasnym projekcie badawczym — PONAD dzienny przydzial. |
 | `zmiesci_sie(rodzaj, ile, udzial)` | Ile z zaplanowanych dzialan NAPRAWDE zmiesci sie w czasie przebiegu. |
 | `ile_przebiegow_zostalo(conn)` | Ile przebiegow dnia jeszcze bedzie, wliczajac biezacy. |
 | `_po_zmianie_tematu(kiedy)` *(wewn.)* | Czy ten wpis jest z obecnej epoki konta. |
@@ -309,7 +366,7 @@ wiec nie da sie go rozjechac z kodem.
 
 ### `stages.py` — wszystkie etapy myślowe; nie dotyka przeglądarki
 
-9636 wierszy, 169 funkcji na poziomie modułu, 0 klas
+9647 wierszy, 169 funkcji na poziomie modułu, 0 klas
 
 | funkcja | co robi |
 |---|---|
@@ -707,7 +764,7 @@ wiec nie da sie go rozjechac z kodem.
 
 ### `konfiguracja.py` — wczytanie `konfiguracja.toml` — jeden plik zamiast edycji w kilkudziesieciu miejscach; nie podejmuje decyzji, tylko podaje wartosci do `config.py`
 
-1053 wierszy, 45 funkcji na poziomie modułu, 1 klas
+1088 wierszy, 48 funkcji na poziomie modułu, 1 klas
 
 | funkcja | co robi |
 |---|---|
@@ -729,6 +786,9 @@ wiec nie da sie go rozjechac z kodem.
 | `_lista_godzin_utc(v, gdzie)` *(wewn.)* | Niepusta lista godzin `HH:MM` bez powtorzen, w kolejnosci doby. |
 | `_dzien_tygodnia(v, gdzie)` *(wewn.)* | — |
 | `_lista_dni_tygodnia(v, gdzie)` *(wewn.)* | Lista dni tygodnia; pusta znaczy „bez artykulow". |
+| `_dzien_albo_pusto(v, gdzie)` *(wewn.)* | Jeden dzien tygodnia albo pusty napis (= wylaczone). |
+| `_repo_github(v, gdzie)` *(wewn.)* | `wlasciciel/nazwa` publicznego repozytorium GitHuba; pusty napis wylacza. |
+| `_lista_wzorcow(v, gdzie)` *(wewn.)* | Lista wyrazen regularnych, pusta dozwolona. Zly wzorzec ma wyjsc TU, nie w nocy. |
 | `_lista_dni_miesiaca(v, gdzie)` *(wewn.)* | Days 1..28 exist in every month; duplicates are configuration errors. |
 | `_sciezka(v, gdzie)` *(wewn.)* | Sciezka do pliku wzgledem korzenia repozytorium (albo bezwzgledna). |
 | `_sciezka_moze_pusta(v, gdzie)` *(wewn.)* | — |
@@ -890,7 +950,7 @@ wiec nie da sie go rozjechac z kodem.
 
 ### `config.py` — wszystkie liczby i decyzje w jednym miejscu (patrz ZAŁĄCZNIK B)
 
-4092 wierszy, 45 funkcji na poziomie modułu, 0 klas
+4108 wierszy, 45 funkcji na poziomie modułu, 0 klas
 
 | funkcja | co robi |
 |---|---|
@@ -13217,6 +13277,10 @@ wartosc i komentarz stojacy bezposrednio nad definicja.
 | `WORST_NOTE_DAYS` | `("monday", "friday")` | — |
 | `NOTEK_PROMUJACYCH` | `3` | Rozkład na tydzień: pięć notek dziennie, dzień publikacji artykułu ma własny. Ile notek promuje jeden artykul i przez ile dni. Decyzja wlasc |
 | `PROMOCJA_ODSTEP_H` | `20` | NAJKROTSZY ODSTEP MIEDZY NOTKAMI PROMUJACYMI TEN SAM ARTYKUL, w godzinach. „Jedna na dobe" liczy dobe w UTC, a przebieg o 00:30 UTC to jeszc |
+| `TYPY_PONAD_PRZYDZIAL` | `("promocja", "badania")` | NOTKI PONAD DZIENNY PRZYDZIAL: promujaca artykul i cotygodniowa o wlasnych badaniach (`badania.py`). Licznik dnia (`browser.z_dziennika_dzis |
+| `BADANIA_REPO` | `""` | --- WLASNY PROJEKT BADAWCZY (`badania.py`) ---------------------------------- Puste `BADANIA_REPO` = modul wylaczony: zero pobierania, zero  |
+| `BADANIA_OPIS` | `""` | — |
+| `BADANIA_DZIEN_NOTKI` | `""` | — |
 | `OKNO_PROMOCJI_DNI` | `7` | PO ILU DNIACH ARTYKUL PRZESTAJE BYC PROMOWANY, nawet jesli nie wybral swoich trzech notek. `artykul_do_promocji` sam nazwal ten problem w do |
 | `DATA_PRZESTAWIENIA` | `""` | DZIEN, W KTORYM TO KONTO OSTATNI RAZ ZMIENILO TEMAT. Nie jest to data historyczna dla ozdoby — czyta ja `stages.wez_kandydatow` i odrzuca ka |
 | `BANK_UDZIAL_ARTYKULOW` | `0.33` | Jaka czesc banku moze niesc znacznik „na artykul". Pytany po kolei „czy to unioslo by artykul", model mowi tak prawie zawsze — ta sama degen |

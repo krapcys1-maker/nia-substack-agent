@@ -3,7 +3,7 @@
 Two pipelines, one process, twenty-four modules. This document is the map: what
 each directory holds, what each module does, and how a run actually proceeds.
 
-For the complete function-level inventory — 865 functions with line numbers,
+For the complete function-level inventory — 920 functions with line numbers,
 cost markers and call edges — see [FUNCTION_MAP.md](FUNCTION_MAP.md), which is
 generated from the abstract syntax tree.
 
@@ -24,7 +24,7 @@ agent-v2/              the bot. Everything that runs is here
   db.py                four tables, narrow column migrations
   gates.py             deterministic checks on finished text
   prompts/             27 prompt files, read from disk on every call
-  tests/               242 free tests, 9 paid ones in tests/platne/
+  tests/               243 free tests, 9 paid ones in tests/platne/
   systemd/             three services, three timers
   dokumentacja-zrodla/ the generator for the reconstruction document
   data/                database, journal, session — gitignored, never committed
@@ -105,6 +105,25 @@ odd-numbered to the cheap one. They are **separate stage names rather than a
 parameter**, so the `calls` table splits their cost by itself, with no extra
 column and nothing counted by hand. It is simultaneously a saving and a running
 blind test.
+
+### The account's own research project — off by default
+
+An account that runs an open research project should talk about it from its
+data. `badania.py` is switched on by `badania.repo` in the preset (a public
+GitHub repository); with an empty value nothing is downloaded and no prompt
+changes.
+
+| piece | where | what it does |
+|---|---|---|
+| knowledge | `badania.baza` | downloads the repository archive (no token, read only) at most every 20 h and only when the commit changed; indexes the documents named by `badania.pliki`; keeps the last index when GitHub is down |
+| recognition | `badania.dla_rozmowy` | code decides whether a conversation is about the research; only then does the prompt carry the README and matching passages |
+| answer check | `badania.uwagi_do_rozmowy`, `badania.zarzuty` | "I don't know" while the data is there, numbers absent from the material, raw rates instead of differences and essays go back for a rewrite (two at most) |
+| link | `badania.z_linkiem` | appended by code, once, on its own line; at most two a day in comments under other people's posts |
+| replies | `stages.zdecyduj_o_odpowiedziach`, `stages.wybierz_do_odpowiedzi` | a question about the research does not depend on the reply lottery |
+| weekly note | `run.notka_o_badaniach` | one finding or open question, new README rows first, on top of the daily quota (`typ="badania"`); if the note writer's provider refuses, the reply model writes it |
+
+Try it without publishing: `python agent-v2/badania.py notka` or
+`python agent-v2/badania.py pytanie "..."`. Tested by `tests/test_badania.py`.
 
 ### Interleaved experiments — off by default
 
@@ -273,7 +292,7 @@ without a denominator is not a measurement.
 
 ## What is universal and what is not
 
-Measured across the 865 functions:
+Measured across the 920 functions:
 
 | layer | functions | portable? |
 |---|---|---|
