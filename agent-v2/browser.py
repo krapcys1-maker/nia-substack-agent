@@ -4711,14 +4711,93 @@ def ustaw_oswiadczenie_ai(wyslij: bool = False) -> dict[str, Any]:
     return wynik
 
 
+def _komentarz_po_numerze(page, url_artykulu: str, nr: Any) -> Any | None:
+    """Ramka komentarza o tym numerze na otwartej stronie artykulu albo None.
+
+    ODCZYTANE ZE STRONY 14 grudnia 2026. Kazdy komentarz zaczyna sie pusta
+    kotwica `<div id="comment-900000003">`, a jej rodzic to cala ramka tego
+    komentarza: tresc, przyciski i otwarty formularz odpowiedzi. Numer jest ten
+    sam, ktory oddaje API, wiec nie ma zgadywania po nazwisku — nazwisko
+    powtarza sie, gdy ktos napisal dwa razy.
+
+    Strona artykulu pokazuje tylko dwa najnowsze komentarze, reszta stoi za
+    odnosnikiem „3 more comments...". Trzeba go KLIKNAC: wejscie wprost na
+    `/comments` przerzuca na widok notki, ktory nie ma pola do pisania.
+
+    Rzuca `RuntimeError`, gdy strona numeruje komentarze, a naszego nie ma:
+    szukanie po nazwisku trafiloby wtedy w cudzy watek. None znaczy „ta strona
+    nie numeruje komentarzy" i tylko wtedy wolno zejsc na starsze drogi.
+    """
+    if not str(nr or "").isdigit():
+        return None
+    kotwica = page.locator("#comment-%s" % nr)
+    if kotwica.count() == 0:
+        wiecej = page.locator("a.more-comments, a[href$='/comments']:has-text('more comment')")
+        if wiecej.count() > 0:
+            klik_mimo_zaslony(wiecej.first, "wiecej komentarzy")
+            page.wait_for_timeout(SETTLE_MS + 3000)
+            if _inna_strona(url_artykulu.rstrip("/") + "/comments", page.url):
+                print("  UWAGA: lista komentarzy otworzyla sie pod %s — wracam"
+                      % page.url[:80], flush=True)
+                page.goto(url_artykulu.rstrip("/"), timeout=READ_TIMEOUT_MS * 2,
+                          wait_until="domcontentloaded")
+                page.wait_for_timeout(SETTLE_MS + 6000)
+            else:
+                print("  rozwinieta pelna lista komentarzy", flush=True)
+    if kotwica.count() > 0:
+        return kotwica.first.locator("xpath=..")
+    if page.locator("[id^='comment-']").count() > 0:
+        raise RuntimeError("na stronie nie ma komentarza nr %s" % nr)
+    return None
+
+
+def _przycisk_wysylki_odpowiedzi(page, pole) -> Any | None:
+    """Przycisk, ktory WYSYLA odpowiedz z otwartego pola, a nie je otwiera.
+
+    ZMIERZONE NA ZYWO 14 grudnia 2026. Od 3 grudnia nie wyszla ani jedna
+    odpowiedz pod artykulem (ponad sto prob, wszystkie „klikniete, ale nie
+    widac"). Po otwarciu pola na stronie stoi kilka przyciskow „Reply":
+
+        aria-label="Reply"  type=button   <- przy KAZDYM komentarzu, OTWIERA pole
+        (bez etykiety)      type=submit   <- obok „Cancel", WYSYLA
+
+    Kod bral pierwszy z gory, czyli otwierajacy. Tekst zostawal w polu.
+    """
+    # 1. Wlasny formularz pola — tu nie ma czego pomylic.
+    try:
+        formularz = pole.locator("xpath=ancestor::form[1]")
+        if formularz.count() > 0:
+            k = formularz.locator("button[type='submit']")
+            if k.count() > 0 and k.first.is_visible():
+                return k.first
+    except Exception:                                  # noqa: BLE001
+        pass
+    # 2. Uklad bez formularza: po nazwie, z pominieciem przyciskow otwierajacych.
+    for nazwa in ("Reply", "Post", "Odpowiedz", "Opublikuj"):
+        kandydaci = page.get_by_role("button", name=nazwa, exact=True)
+        for i in range(kandydaci.count()):
+            k = kandydaci.nth(i)
+            if not k.is_visible():
+                continue
+            if re.match(r"^\s*(reply|comment|odpowiedz|komentarz)\s*$",
+                        str(k.get_attribute("aria-label") or ""), re.I):
+                continue
+            return k
+    return None
+
+
 def wystaw_odpowiedz_pod_artykulem(
     url_artykulu: str, autor: str, tekst: str, wyslij: bool = False,
+    nr_komentarza: Any = None,
 ) -> dict[str, Any]:
     """Odpowiada pod KONKRETNYM komentarzem pod naszym artykułem.
 
     Inny mechanizm niż pod notką: tam wątek jest płaski i odpowiada się w polu
     pod całą notką, tu każdy komentarz ma własny przycisk odpowiedzi. Dzięki temu
     rozmówca dostaje powiadomienie, a wątek czyta się jak rozmowa.
+
+    `nr_komentarza` to numer z API. Z nim trafiamy w komentarz na pewno; bez
+    niego zostaja starsze drogi po nazwisku autora.
     """
     wyslij = naprawde_wyslac(wyslij, "odpowiedz pod artykułem")
     wymagaj_sesji()
@@ -4799,13 +4878,23 @@ def wystaw_odpowiedz_pod_artykulem(
         # zaplacilismy za nie, a dwoje czytelnikow nie dostalo nic.
         ETYKIETY = re.compile(r"^\s*(reply|comment|odpowiedz|komentarz)\s*$", re.I)
 
+        # 0. NUMER KOMENTARZA — patrz `_komentarz_po_numerze`. Pierwszy przycisk
+        #    w ramce nalezy do tego komentarza; odpowiedzi pod nim stoja nizej.
+        ramka = _komentarz_po_numerze(page, url_artykulu, nr_komentarza)
+        if ramka is not None:
+            kand = ramka.get_by_role("button", name=ETYKIETY)
+            if kand.count() == 0:
+                raise RuntimeError("komentarz nr %s nie ma przycisku odpowiedzi"
+                                   % nr_komentarza)
+            przycisk, skad = kand.first, "numer komentarza"
+
         # 1. Kontener komentarza tego autora, a w nim kontrolka po roli.
         #    Autor jest odnosnikiem (`<a href="/@uchwyt">Nazwa</a>`), wiec
         #    kotwica jest pewna; idziemy w gore do NAJBLIZSZEGO przodka, ktory
         #    niesie te kontrolke, zeby nie trafic w cudzy watek.
         try:
             kotwica = page.get_by_role("link", name=autor).first
-            if kotwica.count() > 0:
+            if przycisk is None and kotwica.count() > 0:
                 for poziom in range(1, 8):
                     rodzic = kotwica.locator("xpath=" + "/".join([".."] * poziom))
                     if rodzic.count() == 0:
@@ -4903,6 +4992,9 @@ def wystaw_odpowiedz_pod_artykulem(
             print("  UWAGA: klikniecie przenioslo nas z %s na %s — wracam"
                   % (adres_przed[:70], page.url[:70]), flush=True)
             wynik["klikniecie_zabralo_ze_strony"] = page.url[:200]
+            # Z pelnej listy wracamy na SAM ARTYKUL: wejscie wprost na
+            # `/comments` przerzuca na widok notki. Ramki juz wtedy nie ma.
+            adres_przed, ramka = url_artykulu.rstrip("/"), None
             try:
                 page.goto(adres_przed, wait_until="domcontentloaded",
                           timeout=READ_TIMEOUT_MS)
@@ -4955,12 +5047,17 @@ def wystaw_odpowiedz_pod_artykulem(
         #
         # Czekamy krotko i pytamy kilka razy zamiast raz. Kolejnosc drog
         # zostaje ta sama.
+        #
+        # GDY ZNAMY RAMKE KOMENTARZA, szukamy TYLKO w niej. Pierwsze pole na
+        # stronie to nowy komentarz pod artykulem — wpisanie tam odpowiedzi
+        # daloby tekst bez adresata, o ktorym rozmowca nigdy sie nie dowie.
+        gdzie_pole = page if ramka is None else ramka
         pole, skad_pole = None, ""
         for podejscie in range(6):
             for opis, lokator in (
-                    ("edytor tiptap", page.locator(".tiptap[contenteditable='true']")),
-                    ("edytor contenteditable", page.locator("[contenteditable='true']")),
-                    ("pole tekstowe", page.locator("textarea"))):
+                    ("edytor tiptap", gdzie_pole.locator(".tiptap[contenteditable='true']")),
+                    ("edytor contenteditable", gdzie_pole.locator("[contenteditable='true']")),
+                    ("pole tekstowe", gdzie_pole.locator("textarea"))):
                 try:
                     kand = lokator.last
                     if kand.count() > 0 and kand.is_visible():
@@ -4983,7 +5080,7 @@ def wystaw_odpowiedz_pod_artykulem(
             # pytania. Zlapal to `test_dowod_przeciw_hostowi`: klikniecie
             # przechodzilo, a funkcja rzucala „nie ma gdzie pisac", zamiast
             # spróbowac tak jak dawniej.
-            pole, skad_pole = page.locator("textarea").first, "pole tekstowe (ostatnia deska)"
+            pole, skad_pole = gdzie_pole.locator("textarea").first, "pole tekstowe (ostatnia deska)"
         try:
             pole.click(timeout=10_000)
         except Exception:                              # noqa: BLE001
@@ -5006,13 +5103,11 @@ def wystaw_odpowiedz_pod_artykulem(
         print(f"  wpisane w pole odpowiedzi ({skad_pole}):"
               f" {len(tekst.split())} słów", flush=True)
 
-        wyslac = None
-        for nazwa in ("Reply", "Post", "Odpowiedz", "Opublikuj"):
-            k = page.get_by_role("button", name=nazwa).first
-            if k.count() > 0 and k.is_visible():
-                wyslac = k
-                break
+        wyslac = _przycisk_wysylki_odpowiedzi(page, pole)
         wynik["przycisk_widoczny"] = wyslac is not None
+        if wyslac is None:
+            print("  nie znalazlem przycisku, ktory wysyla odpowiedz", flush=True)
+            wynik["blad"] = "nie znalazlem przycisku, ktory wysyla odpowiedz"
 
         if wyslij and wyslac is not None:
             wynik["droga_klikniecia"] = klik_mimo_zaslony(wyslac, "odpowiedz pod artykulem")
