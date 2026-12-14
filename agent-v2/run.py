@@ -1551,7 +1551,7 @@ def dzien(conn, run_id: int, wyslij: bool) -> int:
                 if c.get("gdzie") == "artykul":
                     wynik = browser.wystaw_odpowiedz_pod_artykulem(
                         c.get("url") or "", c.get("autor") or "", tekst,
-                        wyslij=True)
+                        wyslij=True, nr_komentarza=c.get("id"))
                 else:
                     wynik = browser.wystaw_odpowiedz(c["pod_id"], tekst,
                                                      wyslij=True)

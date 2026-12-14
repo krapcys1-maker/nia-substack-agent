@@ -137,6 +137,12 @@ class Element:
     def click(self, **k):
         self.klikniety = True
 
+    def get_attribute(self, nazwa):
+        return None                     # przycisk wysylki nie ma etykiety
+
+    def locator(self, selektor):
+        return Brak()                   # pole bez formularza
+
     def scroll_into_view_if_needed(self, **k):
         pass
 

@@ -480,7 +480,7 @@ Pierwszy i **poza limitem dziennym** (`config.ODPOWIEDZI_POZA_LIMITEM = True`, k
                 if c.get("gdzie") == "artykul":
                     browser.wystaw_odpowiedz_pod_artykulem(
                         c.get("url") or "", c.get("autor") or "", tekst,
-                        wyslij=True)
+                        wyslij=True, nr_komentarza=c.get("id"))
                 else:
                     browser.wystaw_odpowiedz(c["pod_id"], tekst, wyslij=True)
                 rytm_stanu["odpowiedz"] = True
@@ -606,7 +606,7 @@ Ląduje w `data/pytania_czytelnikow.json` (max 200 wpisów), skąd `pytania_dla_
 
 Przycisk wysyłki szukany po roli ARIA w pięciu językach: `("Reply", "Odpowiedz", "Post", "Opublikuj", "Wyślij")`.
 
-**Pod artykułem** — `browser.wystaw_odpowiedz_pod_artykulem` (browser.py:1396). Inny edytor (`textarea`, nie `contenteditable`), inny adres (`{url}/comments`) i przycisk odpowiedzi przy KONKRETNYM komentarzu. Znajdowany po odległości geometrycznej od nazwiska autora, nie po drzewie DOM:
+**Pod artykułem** — `browser.wystaw_odpowiedz_pod_artykulem` (browser.py:1396). Od 14 grudnia 2026 komentarz znajdowany jest po NUMERZE (`#comment-<id>`, w razie potrzeby po kliknięciu „more comments”), a wysyła przycisk `submit` z otwartego formularza; opis niżej to droga zapasowa, gdy strona nie numeruje komentarzy. Inny edytor (`textarea`, nie `contenteditable`), inny adres (`{url}/comments`) i przycisk odpowiedzi przy KONKRETNYM komentarzu. Znajdowany po odległości geometrycznej od nazwiska autora, nie po drzewie DOM:
 
 ```python
         wybrany = page.evaluate("""(autor) => {
