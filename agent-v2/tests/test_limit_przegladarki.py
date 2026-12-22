@@ -15,6 +15,7 @@ BEZ PYTESTA i bez sieci. Uruchamiac z korzenia repo:
     PYTHONIOENCODING=utf-8 python agent-v2/tests/test_limit_przegladarki.py
 """
 import asyncio
+import importlib
 import sys
 import time
 
@@ -22,9 +23,6 @@ sys.path.insert(0, "agent-v2")
 import browser   # noqa: E402
 
 from playwright.sync_api import sync_playwright   # noqa: E402
-from playwright._impl._browser import Browser   # noqa: E402
-from playwright._impl._browser_context import BrowserContext   # noqa: E402
-from playwright._impl._page import Page   # noqa: E402
 
 zdane = oblane = 0
 
@@ -45,6 +43,16 @@ def jako(nazwa, funkcja):
     return funkcja
 
 
+def klasa_z_biblioteki(modul, nazwa):
+    """Playwright do 1.6x nazywal moduly `_page`, nowsze `page`."""
+    for sciezka in ("playwright._impl._" + modul, "playwright._impl." + modul):
+        try:
+            return getattr(importlib.import_module(sciezka), nazwa)
+        except ImportError:
+            continue
+    return None
+
+
 async def wisi():
     await asyncio.sleep(3600)
 
@@ -63,10 +71,13 @@ sprawdz("limit nie ucina najdluzszego goto",
         browser.LIMIT_WYWOLANIA_S >= 3 * browser.READ_TIMEOUT_MS * 2 / 1000)
 
 # 2. nazwy, po ktorych poznajemy zamykanie, sa w tej wersji biblioteki te same
-for klasa in (Page, BrowserContext, Browser):
-    nazwa = "%s.close" % klasa.__name__
-    sprawdz("biblioteka nadal nazywa %s" % nazwa,
-            klasa.close.__qualname__ == nazwa, klasa.close.__qualname__)
+for modul, klasa in (("page", "Page"), ("browser_context", "BrowserContext"),
+                     ("browser", "Browser")):
+    close = getattr(klasa_z_biblioteki(modul, klasa), "close", None)
+    nazwa = "%s.close" % klasa
+    sprawdz("biblioteka nadal nazywa korutyne %s" % nazwa,
+            asyncio.iscoroutinefunction(close) and close.__qualname__ == nazwa,
+            getattr(close, "__qualname__", None))
 
 
 # 3. `podlacz_sie` naklada limit, zanim cokolwiek otworzy
@@ -128,7 +139,10 @@ sprawdz("cudzy TimeoutError nie jest polykany, nawet przy zamykaniu",
 
 # 7. biblioteka nadal widzi swoje slady stosu w tym samym zadaniu
 async def slad():
-    return getattr(asyncio.current_task(), "__pw_stack__", None) is not None
+    # 1.62 kladzie na zadaniu caly stos, nowsze wersje ramke wolajacego.
+    zadanie = asyncio.current_task()
+    return any(getattr(zadanie, n, None) is not None
+               for n in ("__pw_stack__", "__pw_caller_frame__"))
 
 
 wynik, exc, s = wywolaj(p, slad())
