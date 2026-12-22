@@ -400,7 +400,7 @@
 
 ### `browser.py` — cała styczność z Substackiem; nie woła modelu
 
-7296 wierszy, 126 funkcji na poziomie modułu, 3 klas
+7352 wierszy, 128 funkcji na poziomie modułu, 3 klas
 
 | funkcja | co robi |
 |---|---|
@@ -421,6 +421,8 @@
 | `rozgrzej(context)` | Pozwala Cloudflare wydać zgodę dla adresu, z którego akurat działamy. |
 | `plaski(tekst)` | Tekst sprowadzony do znakow, ktore SAMI piszemy — do POROWNYWANIA. |
 | `api_json(page, sciezka, baza)` | Czyta API WCHODZĄC na adres, zamiast wołać `fetch` ze strony. |
+| `_nie_dluzej_niz(coro)` *(wewn.)* | Jedno wywolanie przegladarki z limitem czasu. |
+| `ogranicz_czekanie_na_przegladarke()` | Nadaje limit czasu KAZDEMU wywolaniu Playwrighta w tym procesie. |
 | `podlacz_sie()` | Podłącza się do Chrome'a, którego uruchomił i zalogował WŁAŚCICIEL. |
 | `sprawdz_sesje()` | Czy Chrome właściciela jest zalogowany i co agent w nim widzi. |
 | `sprawdz_serwer()` | Odpowiada na JEDNO pytanie: czy zapisana sesja żyje z adresu tego serwera. |

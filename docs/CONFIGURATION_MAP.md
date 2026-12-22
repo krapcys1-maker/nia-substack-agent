@@ -314,7 +314,7 @@ Brak sesji Substacka.
 
 ## 4.1 The proportions
 
-Measured across 922 functions in 40 modules:
+Measured across 925 functions in 40 modules:
 
 | layer | functions | portable? |
 |---|---|---|

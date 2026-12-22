@@ -10,6 +10,7 @@ Przed działaniem na koncie sprawdzamy zalogowaną sesję właściciela.
 
 from __future__ import annotations
 
+import asyncio
 import re
 import time
 from pathlib import Path
@@ -19,6 +20,11 @@ import config
 
 READ_TIMEOUT_MS = 45_000
 SETTLE_MS = 2_500
+
+# Najdluzej, ile czekamy na JEDNO wywolanie przegladarki. Najdluzsze prawidlowe
+# to `goto` z READ_TIMEOUT_MS * 2 (90 s), wiec 5 minut niczego nie ucina.
+# Powod: patrz `ogranicz_czekanie_na_przegladarke`.
+LIMIT_WYWOLANIA_S = 300
 
 # Plik sesji. Powstaje, gdy WŁAŚCICIEL zaloguje się własnoręcznie w otwartym
 # oknie. Hasło nie przechodzi przez ten kod ani przez nic, co ja czytam.
@@ -665,6 +671,53 @@ def api_json(page, sciezka: str, baza: str | None = None) -> Any:
         return None
 
 
+async def _nie_dluzej_niz(coro):
+    """Jedno wywolanie przegladarki z limitem czasu.
+
+    Zamykanie (`close`) po przekroczeniu limitu nie rzuca: stoi w `finally`,
+    wiec wyjatek przeskoczylby `p.stop()`, a porzucona instancja Playwrighta
+    zabiera kazdy nastepny blok dnia (patrz `podlacz_sie`).
+    """
+    nazwa = getattr(coro, "__qualname__", "")
+    try:
+        async with asyncio.timeout(LIMIT_WYWOLANIA_S) as zegar:
+            return await coro
+    except TimeoutError:
+        if not zegar.expired():
+            raise
+        print("  [przegladarka] %s bez odpowiedzi przez %s s — przestaje czekac"
+              % (nazwa or "wywolanie", LIMIT_WYWOLANIA_S), flush=True)
+        if nazwa.endswith(".close"):
+            return None
+        raise
+
+
+def ogranicz_czekanie_na_przegladarke() -> None:
+    """Nadaje limit czasu KAZDEMU wywolaniu Playwrighta w tym procesie.
+
+    ZMIERZONE, 17-22 grudnia 2026. Karta padla w trakcie pomiaru statystyk
+    i `page.close()` czekal na odpowiedz, ktora nie mogla przyjsc. `close()`
+    ani `evaluate()` nie maja wlasnego limitu, wiec przebieg stal PIEC DNI
+    z zalozonym zamkiem i zaden nastepny nie ruszyl.
+
+    `SyncBase._sync` to jedyne przejscie dla wszystkich wywolan synchronicznych,
+    wiec jedna nakladka obejmuje tez `kanal.py` i kazde przyszle `close()`.
+    To wnetrze biblioteki: wersja jest przypieta w `requirements.txt`, a
+    `tests/test_limit_przegladarki.py` pada, gdy przestanie pasowac.
+    """
+    from playwright._impl._sync_base import SyncBase
+
+    oryginal = SyncBase._sync
+    if getattr(oryginal, "_z_limitem", False):
+        return
+
+    def z_limitem(obiekt, coro):
+        return oryginal(obiekt, _nie_dluzej_niz(coro))
+
+    z_limitem._z_limitem = True
+    SyncBase._sync = z_limitem
+
+
 def podlacz_sie():
     """Podłącza się do Chrome'a, którego uruchomił i zalogował WŁAŚCICIEL.
 
@@ -678,6 +731,8 @@ def podlacz_sie():
     podszywane. Agent podłącza się do gotowej, zalogowanej sesji.
     """
     from playwright.sync_api import sync_playwright
+
+    ogranicz_czekanie_na_przegladarke()
 
     # NA SERWERZE PODŁĄCZAMY SIĘ DO PRAWDZIWEGO CHROME'A, tak samo jak na
     # komputerze właściciela. Chrome chodzi tam na wirtualnym ekranie jako usługa
@@ -1194,7 +1249,8 @@ def statystyki_pozycji(pozycje: list[dict[str, Any]] | None = None) -> list[dict
                 # Pojedyncza pozycja, ktorej nie da sie odczytac, NIE moze
                 # zabrac calej reszty — inaczej jeden skasowany wpis kosztuje
                 # nas pomiar wszystkich pozostalych.
-                print(f"  [statystyki] {ident}: {type(exc).__name__}", flush=True)
+                print(f"  [statystyki] {ident}: {opis_bledu(exc, 160)}",
+                      flush=True)
                 continue
             if not isinstance(dane, dict):
                 continue
