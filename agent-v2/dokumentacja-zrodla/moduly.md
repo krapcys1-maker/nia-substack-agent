@@ -400,7 +400,7 @@
 
 ### `browser.py` — cała styczność z Substackiem; nie woła modelu
 
-7201 wierszy, 124 funkcji na poziomie modułu, 3 klas
+7296 wierszy, 126 funkcji na poziomie modułu, 3 klas
 
 | funkcja | co robi |
 |---|---|
@@ -498,7 +498,9 @@
 | `wstaw_przycisk_subskrypcji(page)` | Jeden przycisk subskrypcji, po ostatnim akapicie a przed źródłami. |
 | `tresc_oswiadczenia()` | Oświadczenie „Jak to robię" — z pliku, nie z drugiej kopii w kodzie. |
 | `ustaw_oswiadczenie_ai(wyslij)` | Ustawia stałe oświadczenie pokazywane każdemu, kto skanuje nas pod kątem AI. |
-| `wystaw_odpowiedz_pod_artykulem(url_artykulu, autor, tekst, wyslij)` | Odpowiada pod KONKRETNYM komentarzem pod naszym artykułem. |
+| `_komentarz_po_numerze(page, url_artykulu, nr)` *(wewn.)* | Ramka komentarza o tym numerze na otwartej stronie artykulu albo None. |
+| `_przycisk_wysylki_odpowiedzi(page, pole)` *(wewn.)* | Przycisk, ktory WYSYLA odpowiedz z otwartego pola, a nie je otwiera. |
+| `wystaw_odpowiedz_pod_artykulem(url_artykulu, autor, tekst, wyslij, nr_komentarza)` | Odpowiada pod KONKRETNYM komentarzem pod naszym artykułem. |
 | `potwierdz_artykul(page, tytul)` | Pyta Substacka, czy artykuł naprawdę jest opublikowany. |
 | `wylacz_wykrywanie_ai(page)` | Klika „Disable AI detection" na stronie ustawien publikacji. |
 | `_domknij_publikacje_artykulu(page)` *(wewn.)* | Complete Substack's optional subscribe-button prompt after Send. |

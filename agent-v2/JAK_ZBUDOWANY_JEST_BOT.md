@@ -49,7 +49,7 @@ Ograniczenia postawione przy starcie wersji drugiej:
 
 | ograniczenie | stan faktyczny | ocena |
 |---|---|---|
-| maksimum 10 plików `.py` | **40 plików**, 43 370 wierszy | **PRZEKROCZONE** |
+| maksimum 10 plików `.py` | **40 plików**, 43 465 wierszy | **PRZEKROCZONE** |
 | 4 tabele w bazie | 4: `runs`, `calls`, `articles`, `sources` | dotrzymane |
 | jedna warstwa abstrakcji | jedna: `llm.py` | dotrzymane |
 | brak migracji, brak kolejek | `CREATE TABLE IF NOT EXISTS` + `ALTER TABLE` | dotrzymane |
@@ -113,8 +113,8 @@ przeglądarki, `browser.py` nigdy nie woła modelu.
 > w głównej ścieżce artykułu.
 
 Powód tego rozdziału jest praktyczny: dzięki niemu **cała warstwa myślowa da
-się testować bez przeglądarki i bez pieniędzy**. 243 zestawów
-testów, 5576 sprawdzeń, żaden nie otwiera Chrome i żaden nie
+się testować bez przeglądarki i bez pieniędzy**. 244 zestawów
+testów, 5595 sprawdzeń, żaden nie otwiera Chrome i żaden nie
 woła płatnego modelu.
 
 ### I.4. Trzy zasady, z których wynika reszta
@@ -542,7 +542,7 @@ wiec nie da sie go rozjechac z kodem.
 
 ### `browser.py` — cała styczność z Substackiem; nie woła modelu
 
-7201 wierszy, 124 funkcji na poziomie modułu, 3 klas
+7296 wierszy, 126 funkcji na poziomie modułu, 3 klas
 
 | funkcja | co robi |
 |---|---|
@@ -640,7 +640,9 @@ wiec nie da sie go rozjechac z kodem.
 | `wstaw_przycisk_subskrypcji(page)` | Jeden przycisk subskrypcji, po ostatnim akapicie a przed źródłami. |
 | `tresc_oswiadczenia()` | Oświadczenie „Jak to robię" — z pliku, nie z drugiej kopii w kodzie. |
 | `ustaw_oswiadczenie_ai(wyslij)` | Ustawia stałe oświadczenie pokazywane każdemu, kto skanuje nas pod kątem AI. |
-| `wystaw_odpowiedz_pod_artykulem(url_artykulu, autor, tekst, wyslij)` | Odpowiada pod KONKRETNYM komentarzem pod naszym artykułem. |
+| `_komentarz_po_numerze(page, url_artykulu, nr)` *(wewn.)* | Ramka komentarza o tym numerze na otwartej stronie artykulu albo None. |
+| `_przycisk_wysylki_odpowiedzi(page, pole)` *(wewn.)* | Przycisk, ktory WYSYLA odpowiedz z otwartego pola, a nie je otwiera. |
+| `wystaw_odpowiedz_pod_artykulem(url_artykulu, autor, tekst, wyslij, nr_komentarza)` | Odpowiada pod KONKRETNYM komentarzem pod naszym artykułem. |
 | `potwierdz_artykul(page, tytul)` | Pyta Substacka, czy artykuł naprawdę jest opublikowany. |
 | `wylacz_wykrywanie_ai(page)` | Klika „Disable AI detection" na stronie ustawien publikacji. |
 | `_domknij_publikacje_artykulu(page)` *(wewn.)* | Complete Substack's optional subscribe-button prompt after Send. |
@@ -3102,7 +3104,7 @@ Pierwszy i **poza limitem dziennym** (`config.ODPOWIEDZI_POZA_LIMITEM = True`, k
                 if c.get("gdzie") == "artykul":
                     browser.wystaw_odpowiedz_pod_artykulem(
                         c.get("url") or "", c.get("autor") or "", tekst,
-                        wyslij=True)
+                        wyslij=True, nr_komentarza=c.get("id"))
                 else:
                     browser.wystaw_odpowiedz(c["pod_id"], tekst, wyslij=True)
                 rytm_stanu["odpowiedz"] = True
@@ -3228,7 +3230,7 @@ Ląduje w `data/pytania_czytelnikow.json` (max 200 wpisów), skąd `pytania_dla_
 
 Przycisk wysyłki szukany po roli ARIA w pięciu językach: `("Reply", "Odpowiedz", "Post", "Opublikuj", "Wyślij")`.
 
-**Pod artykułem** — `browser.wystaw_odpowiedz_pod_artykulem` (browser.py:1396). Inny edytor (`textarea`, nie `contenteditable`), inny adres (`{url}/comments`) i przycisk odpowiedzi przy KONKRETNYM komentarzu. Znajdowany po odległości geometrycznej od nazwiska autora, nie po drzewie DOM:
+**Pod artykułem** — `browser.wystaw_odpowiedz_pod_artykulem` (browser.py:1396). Od 14 grudnia 2026 komentarz znajdowany jest po NUMERZE (`#comment-<id>`, w razie potrzeby po kliknięciu „more comments”), a wysyła przycisk `submit` z otwartego formularza; opis niżej to droga zapasowa, gdy strona nie numeruje komentarzy. Inny edytor (`textarea`, nie `contenteditable`), inny adres (`{url}/comments`) i przycisk odpowiedzi przy KONKRETNYM komentarzu. Znajdowany po odległości geometrycznej od nazwiska autora, nie po drzewie DOM:
 
 ```python
         wybrany = page.evaluate("""(autor) => {
