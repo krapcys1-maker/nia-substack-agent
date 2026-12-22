@@ -49,7 +49,7 @@ Ograniczenia postawione przy starcie wersji drugiej:
 
 | ograniczenie | stan faktyczny | ocena |
 |---|---|---|
-| maksimum 10 plików `.py` | **40 plików**, 43 465 wierszy | **PRZEKROCZONE** |
+| maksimum 10 plików `.py` | **40 plików**, 43 521 wierszy | **PRZEKROCZONE** |
 | 4 tabele w bazie | 4: `runs`, `calls`, `articles`, `sources` | dotrzymane |
 | jedna warstwa abstrakcji | jedna: `llm.py` | dotrzymane |
 | brak migracji, brak kolejek | `CREATE TABLE IF NOT EXISTS` + `ALTER TABLE` | dotrzymane |
@@ -113,8 +113,8 @@ przeglądarki, `browser.py` nigdy nie woła modelu.
 > w głównej ścieżce artykułu.
 
 Powód tego rozdziału jest praktyczny: dzięki niemu **cała warstwa myślowa da
-się testować bez przeglądarki i bez pieniędzy**. 244 zestawów
-testów, 5595 sprawdzeń, żaden nie otwiera Chrome i żaden nie
+się testować bez przeglądarki i bez pieniędzy**. 245 zestawów
+testów, 5608 sprawdzeń, żaden nie otwiera Chrome i żaden nie
 woła płatnego modelu.
 
 ### I.4. Trzy zasady, z których wynika reszta
@@ -542,7 +542,7 @@ wiec nie da sie go rozjechac z kodem.
 
 ### `browser.py` — cała styczność z Substackiem; nie woła modelu
 
-7296 wierszy, 126 funkcji na poziomie modułu, 3 klas
+7352 wierszy, 128 funkcji na poziomie modułu, 3 klas
 
 | funkcja | co robi |
 |---|---|
@@ -563,6 +563,8 @@ wiec nie da sie go rozjechac z kodem.
 | `rozgrzej(context)` | Pozwala Cloudflare wydać zgodę dla adresu, z którego akurat działamy. |
 | `plaski(tekst)` | Tekst sprowadzony do znakow, ktore SAMI piszemy — do POROWNYWANIA. |
 | `api_json(page, sciezka, baza)` | Czyta API WCHODZĄC na adres, zamiast wołać `fetch` ze strony. |
+| `_nie_dluzej_niz(coro)` *(wewn.)* | Jedno wywolanie przegladarki z limitem czasu. |
+| `ogranicz_czekanie_na_przegladarke()` | Nadaje limit czasu KAZDEMU wywolaniu Playwrighta w tym procesie. |
 | `podlacz_sie()` | Podłącza się do Chrome'a, którego uruchomił i zalogował WŁAŚCICIEL. |
 | `sprawdz_sesje()` | Czy Chrome właściciela jest zalogowany i co agent w nim widzi. |
 | `sprawdz_serwer()` | Odpowiada na JEDNO pytanie: czy zapisana sesja żyje z adresu tego serwera. |
@@ -4045,6 +4047,8 @@ I dlaczego Chrome uruchamia człowiek, a nie Playwright:
 > Playwright startuje Chrome z flagami automatyzacji, a reCAPTCHA ocenia cala sesje, nie samo klikniecie — wiec odrzuca ja niezaleznie od tego, kto klika. Wlasciciel nie mogl przejsc CAPTCHY, mimo ze jest czlowiekiem.
 
 `uruchom_chrome` (browser.py:217) startuje przeglądarkę na trwałym profilu `~/substack-agent-chrome` **bez flag automatyzacji**.
+
+**Limit czasu na każde wywołanie.** `podlacz_sie` zaczyna od `ogranicz_czekanie_na_przegladarke`: żadne wywołanie Playwrighta nie czeka dłużej niż `LIMIT_WYWOLANIA_S` (5 minut; najdłuższe prawidłowe to `goto` z 90 s). `close()` po limicie tylko pisze w logu i idzie dalej, inne wywołania rzucają `TimeoutError`. Powód: 17 grudnia 2026 karta padła w trakcie pomiaru statystyk, `page.close()` nie ma własnego limitu i przebieg stał pięć dni z założonym zamkiem.
 
 #### 12.3 Rozgrzewka Cloudflare — `rozgrzej` (browser.py:249)
 

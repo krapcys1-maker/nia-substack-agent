@@ -1422,6 +1422,8 @@ I dlaczego Chrome uruchamia człowiek, a nie Playwright:
 
 `uruchom_chrome` (browser.py:217) startuje przeglądarkę na trwałym profilu `~/substack-agent-chrome` **bez flag automatyzacji**.
 
+**Limit czasu na każde wywołanie.** `podlacz_sie` zaczyna od `ogranicz_czekanie_na_przegladarke`: żadne wywołanie Playwrighta nie czeka dłużej niż `LIMIT_WYWOLANIA_S` (5 minut; najdłuższe prawidłowe to `goto` z 90 s). `close()` po limicie tylko pisze w logu i idzie dalej, inne wywołania rzucają `TimeoutError`. Powód: 17 grudnia 2026 karta padła w trakcie pomiaru statystyk, `page.close()` nie ma własnego limitu i przebieg stał pięć dni z założonym zamkiem.
+
 #### 12.3 Rozgrzewka Cloudflare — `rozgrzej` (browser.py:249)
 
 ```python

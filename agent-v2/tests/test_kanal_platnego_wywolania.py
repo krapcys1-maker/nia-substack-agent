@@ -65,6 +65,7 @@ Uruchamiac z korzenia repo:
     PYTHONIOENCODING=utf-8 python agent-v2/tests/test_kanal_platnego_wywolania.py
 """
 import ast
+import re
 import contextlib
 import hashlib
 import io
@@ -408,8 +409,17 @@ zrodla = {p.name: p.read_text(encoding="utf-8") for p in KOD.glob("*.py")}
 watki = sorted(n for n, t in zrodla.items()
                if "import threading" in t or "import asyncio" in t
                or "concurrent.futures" in t)
+# `browser.py` importuje `asyncio` wylacznie po `asyncio.timeout` — limit czasu
+# na wywolanie przegladarki, bez zadnego zadania obok biezacego. Kazde inne
+# uzycie (`create_task`, `gather`, `to_thread`) ma nadal oblac.
+w_przegladarce = set(re.findall(r"asyncio\.(\w+)", zrodla["browser.py"]))
 sprawdz("zaden modul produkcyjny nie odpala watkow (AKCJA to globalna zmienna)",
-        watki == ["call_runtime.py"] and "import db" not in zrodla["call_runtime.py"], watki)
+        watki == ["browser.py", "call_runtime.py"]
+        and w_przegladarce == {"timeout"}
+        and "threading" not in zrodla["browser.py"]
+        and "concurrent.futures" not in zrodla["browser.py"]
+        and "import db" not in zrodla["call_runtime.py"],
+        (watki, sorted(w_przegladarce)))
 
 sprawdz("`db.record_call` doklada `akcja` sam, a nie u wolajacych",
         'fields.setdefault("akcja", AKCJA)' in zrodla["db.py"])
